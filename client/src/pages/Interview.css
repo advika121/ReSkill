@@ -1,0 +1,197 @@
+.interview-page { padding-top: 72px; min-height: 100vh; }
+
+.interview-hero {
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(6,6,18,0.8);
+  backdrop-filter: blur(16px);
+  padding: 20px 0;
+}
+
+.interview-hero__inner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
+.interview-title { font-size: 1.2rem; font-weight: 800; }
+.interview-subtitle { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+
+.avg-score-badge {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(124,58,237,0.12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  padding: 7px 16px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.avg-score-badge strong { color: var(--primary-light); font-size: 1rem; margin-left: 4px; }
+
+/* Body */
+.interview-body { padding-top: 40px; padding-bottom: 60px; }
+
+/* Category Picker */
+.category-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  max-width: 700px;
+  margin: 0 auto;
+  padding-top: 20px;
+}
+
+.category-picker__title { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
+.category-picker__subtitle { font-size: 1rem; color: var(--text-secondary); }
+
+.category-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; margin-top: 12px; }
+
+.category-card {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  border: none;
+  background: var(--bg-card);
+}
+
+.category-card__label { font-size: 1.05rem; font-weight: 700; }
+.category-card__desc { font-size: 0.85rem; color: var(--text-secondary); flex: 1; line-height: 1.5; }
+.category-card__arrow { color: var(--primary-light); align-self: flex-end; transition: var(--transition); }
+.category-card:hover .category-card__arrow { transform: translateX(4px); }
+
+/* Interview Session */
+.interview-session { display: grid; grid-template-columns: 1fr 280px; gap: 24px; align-items: start; }
+
+.interview-main { display: flex; flex-direction: column; gap: 20px; }
+
+/* Question Card */
+.question-meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.question-num { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+.question-text { font-size: 1.1rem; font-weight: 600; line-height: 1.6; }
+
+/* Answer Area */
+.answer-area { display: flex; flex-direction: column; gap: 14px; }
+
+.answer-area__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.answer-area__header h4 { font-size: 0.9rem; font-weight: 700; }
+
+.voice-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-full);
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.voice-btn:hover { color: var(--primary-light); border-color: var(--primary); }
+.voice-btn--active { color: #ef4444; border-color: #ef4444; background: rgba(239,68,68,0.1); animation: pulse-glow 1s ease-in-out infinite; }
+
+.answer-textarea {
+  width: 100%;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  padding: 16px;
+  resize: vertical;
+  transition: var(--transition);
+  line-height: 1.65;
+}
+
+.answer-textarea:focus {
+  border-color: var(--primary);
+  background: rgba(124,58,237,0.06);
+  box-shadow: 0 0 0 3px rgba(124,58,237,0.12);
+  outline: none;
+}
+
+.answer-textarea::placeholder { color: var(--text-muted); }
+
+.answer-area__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.char-count { font-size: 0.78rem; color: var(--text-muted); }
+
+.spin-icon { animation: spin 1s linear infinite; }
+
+/* Result */
+.result-card { display: flex; flex-direction: column; gap: 20px; }
+
+.result-score { display: flex; align-items: center; gap: 20px; }
+
+.result-score__ring {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+}
+
+.result-score__ring svg { width: 80px; height: 80px; }
+
+.result-score__value {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.4rem;
+  font-weight: 900;
+  font-family: var(--font-display);
+}
+
+.result-score__label { font-size: 1.05rem; font-weight: 700; }
+.result-score__sublabel { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+
+.result-feedback { display: flex; flex-direction: column; gap: 10px; }
+.result-feedback h4 { font-size: 0.9rem; font-weight: 700; margin-bottom: 4px; }
+
+.feedback-item {
+  display: flex;
+  gap: 10px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.suggestion-box {
+  display: flex;
+  gap: 10px;
+  background: rgba(245,158,11,0.08);
+  border: 1px solid rgba(245,158,11,0.2);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.suggestion-box svg { color: var(--warning); flex-shrink: 0; margin-top: 2px; }
+.suggestion-box strong { color: var(--warning); }
+
+/* History */
+.history-panel { display: flex; flex-direction: column; gap: 10px; }
+.history-panel__title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 4px; }
+
+.history-item { display: flex; align-items: flex-start; gap: 12px; padding: 14px; cursor: auto; }
+.history-item:hover { transform: none; }
+.history-item__score { font-size: 1.2rem; font-weight: 900; font-family: var(--font-display); flex-shrink: 0; }
+.history-item__q { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4; }
+
+@media (max-width: 900px) {
+  .interview-session { grid-template-columns: 1fr; }
+  .category-grid { grid-template-columns: 1fr; }
+}
