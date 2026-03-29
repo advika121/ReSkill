@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Briefcase, MapPin, DollarSign, TrendingUp, Filter, Search, ExternalLink } from 'lucide-react';
+import { Briefcase, MapPin, DollarSign, TrendingUp, Filter, Search, ExternalLink, MessageSquare, Loader2 } from 'lucide-react';
 import axios from 'axios';
+import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import './Jobs.css';
 
 const MOCK_JOBS = [
@@ -32,9 +34,44 @@ function MatchBar({ value }) {
 }
 
 export default function Jobs() {
-  const [jobs, setJobs] = useState(MOCK_JOBS);
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [applying, setApplying] = useState(null);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    fetchJobs();
+  }, []);
+
+  const fetchJobs = async () => {
+    try {
+      const { data } = await axios.get('/api/jobs');
+      setJobs(data);
+    } catch (err) {
+      console.error('Failed to fetch jobs', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApply = async (jobId) => {
+    if (!user) return alert('Please login to apply');
+    setApplying(jobId);
+    try {
+      const token = localStorage.getItem('reskill_token');
+      await axios.post(`/api/jobs/${jobId}/apply`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchJobs(); // Refresh to show applied status
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to apply');
+    } finally {
+      setApplying(null);
+    }
+  };
 
   const filtered = jobs.filter(j => {
     const matchesSearch = j.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -42,6 +79,8 @@ export default function Jobs() {
     const matchesFilter = filter === 'all' || (filter === 'remote' && j.location === 'Remote');
     return matchesSearch && matchesFilter;
   });
+
+  if (loading) return <div className="p-20 text-center opacity-50"><Loader2 className="animate-spin inline mr-2"/> Loading vacancies...</div>;
 
   return (
     <main className="jobs-page">
@@ -118,11 +157,26 @@ export default function Jobs() {
                   ))}
                 </div>
 
-                <MatchBar value={job.match} />
+                <MatchBar value={job.match || 85} />
 
                 <div className="job-card__footer">
-                  <span className="job-posted">{job.posted}</span>
-                  <button className="btn btn-primary btn-sm" id={`job-apply-${job.id}`}>Apply Now</button>
+                  <span className="job-posted">Recently Posted</span>
+                  {job.applications?.some(a => a.studentId === user?._id || a.studentId === user?.id) ? (
+                    <button 
+                      className="btn btn-secondary btn-sm flex items-center gap-2"
+                      onClick={() => navigate(`/job-chat/${job._id}/${user?._id || user?.id}`)}
+                    >
+                      <MessageSquare size={14} /> Open Chat
+                    </button>
+                  ) : (
+                    <button 
+                      className="btn btn-primary btn-sm" 
+                      onClick={() => handleApply(job._id)}
+                      disabled={applying === job._id}
+                    >
+                      {applying === job._id ? <Loader2 size={14} className="animate-spin" /> : 'Apply Now'}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

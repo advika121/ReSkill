@@ -1,8 +1,10 @@
 import { useRef, useState, useEffect, Suspense } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Text, Stars, Html } from '@react-three/drei';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { OrbitControls, Stars, Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { Map, RefreshCw, CheckCircle, Circle, Clock } from 'lucide-react';
+import { Map, CheckCircle, Circle, Clock, Sparkles, Save, ArrowLeft, BookOpen, Lock } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import './Roadmap.css';
 
@@ -18,10 +20,10 @@ const STATUS_ICON = {
   pending:     Circle,
 };
 
-function SkillNode({ node, onClick, selected }) {
+function SkillNode({ node, onClick, selected, onStartModule }) {
   const meshRef = useRef();
   const [hovered, setHovered] = useState(false);
-  const color = STATUS_COLOR[node.status];
+  const color = STATUS_COLOR[node.status] || '#5a5a8a';
   const emissiveColor = hovered || selected ? color : '#000';
 
   useFrame((state) => {
@@ -59,21 +61,64 @@ function SkillNode({ node, onClick, selected }) {
         </mesh>
       )}
 
-      <Text
-        position={[0, -0.75, 0]}
-        fontSize={0.22}
-        color={hovered || selected ? '#fff' : '#9090bb'}
-        anchorX="center"
-        anchorY="middle"
-        maxWidth={2}
-      >
-        {node.label}
-      </Text>
+      {/* 2D HTML Overlay */}
+      <Html position={[0, -0.85, 0]} center zIndexRange={[100, 0]}>
+        <div style={{ pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+          <div style={{ 
+            background: hovered || selected ? color : 'rgba(2, 6, 23, 0.8)', 
+            border: `1px solid ${color}`,
+            color: hovered || selected ? '#020617' : '#cbd5e1',
+            padding: '6px 14px', 
+            borderRadius: '20px', 
+            fontSize: '14px', 
+            fontWeight: 'bold',
+            whiteSpace: 'nowrap',
+            boxShadow: hovered || selected ? `0 0 15px ${color}` : 'none',
+            transition: 'all 0.2s',
+            pointerEvents: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}>
+            {node.status === 'done' && <CheckCircle size={14} />}
+            {node.status === 'in-progress' && <Clock size={14} />}
+            {node.status === 'pending' && <Circle size={14} />}
+            {node.label}
+          </div>
+          
+          {(hovered || selected) && (
+            <button 
+              onClick={(e) => { e.stopPropagation(); onStartModule(node); }}
+              style={{
+                pointerEvents: 'auto',
+                background: '#4f46e5',
+                color: 'white',
+                border: 'none',
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                boxShadow: '0 4px 15px rgba(79, 70, 229, 0.5)',
+                transition: 'transform 0.1s'
+              }}
+              onMouseOver={(e) => e.target.style.transform = 'scale(1.05)'}
+              onMouseOut={(e) => e.target.style.transform = 'scale(1)'}
+            >
+              Start Learning →
+            </button>
+          )}
+        </div>
+      </Html>
     </group>
   );
 }
 
 function Edge({ start, end }) {
+  if (!start || !end) return null;
   const points = [
     new THREE.Vector3(...start),
     new THREE.Vector3(...end),
@@ -87,7 +132,7 @@ function Edge({ start, end }) {
   );
 }
 
-function Scene({ nodes, edges, onSelect, selected }) {
+function Scene({ nodes, edges, onSelect, selected, onStartModule }) {
   return (
     <>
       <Stars radius={60} depth={40} count={1200} factor={3} fade />
@@ -96,19 +141,20 @@ function Scene({ nodes, edges, onSelect, selected }) {
       <pointLight position={[-10, -10, -10]} intensity={0.8} color="#06d6a0" />
       <pointLight position={[0, 10, -10]} intensity={0.6} color="#ec4899" />
 
-      {edges.map(([from, to], i) => {
+      {edges && edges.map(([from, to], i) => {
         const n1 = nodes.find(n => n.id === from);
         const n2 = nodes.find(n => n.id === to);
         if (!n1 || !n2) return null;
         return <Edge key={i} start={n1.position} end={n2.position} />;
       })}
 
-      {nodes.map((node) => (
+      {nodes && nodes.map((node) => (
         <SkillNode
           key={node.id}
           node={node}
           onClick={onSelect}
           selected={selected?.id === node.id}
+          onStartModule={onStartModule}
         />
       ))}
 
@@ -117,87 +163,219 @@ function Scene({ nodes, edges, onSelect, selected }) {
   );
 }
 
-const ROLES = [
-  { value: 'fullstack',   label: 'Full-Stack Engineer' },
-  { value: 'datascience', label: 'Data Scientist' },
-];
-
 export default function Roadmap() {
-  const [role, setRole] = useState('fullstack');
-  const [data, setData] = useState(null);
+  const [viewMode, setViewMode] = useState('library'); // 'library' or 'viewer'
+  const [roadmapsList, setRoadmapsList] = useState([]);
+  const [completedNodeIds, setCompletedNodeIds] = useState([]);
+  
+  const [topic, setTopic] = useState('');
+  const [data, setData] = useState(null); // The active roadmap graph
+  const [activeTopic, setActiveTopic] = useState(''); // Tracking active name in viewer
   const [selected, setSelected] = useState(null);
-  const [loading, setLoading] = useState(true);
+  
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  
+  const navigate = useNavigate();
+  const { user } = useAuth();
 
-  const fetchRoadmap = async (r) => {
+  const fetchMyRoadmaps = async () => {
+    const token = localStorage.getItem('reskill_token');
+    if (!token) return;
+    try {
+      setLoading(true);
+      const { data: res } = await axios.get('http://localhost:5000/api/roadmap/my', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.roadmaps) setRoadmapsList(res.roadmaps);
+      if (res.completedNodes) setCompletedNodeIds(res.completedNodes);
+    } catch (err) {
+      console.error(err);
+    } finally { 
+      setLoading(false); 
+    }
+  };
+
+  useEffect(() => {
+    fetchMyRoadmaps();
+  }, []);
+
+  const openRoadmap = (map) => {
+    // Deep copy data to apply states safely
+    const loadedMap = JSON.parse(JSON.stringify(map.data));
+    if (completedNodeIds.length > 0) {
+      loadedMap.nodes = loadedMap.nodes.map(n => ({
+        ...n,
+        status: completedNodeIds.includes(n.id) ? 'done' : n.status
+      }));
+    }
+    setData(loadedMap);
+    setActiveTopic(map.topic);
+    setHasUnsavedChanges(false);
+    setViewMode('viewer');
+  };
+
+  const generateRoadmap = async (e) => {
+    if (e) e.preventDefault();
+    if (!topic.trim()) return;
+    
+    // Check local active map count directly if needed
+    const activeRoadmaps = roadmapsList.filter(r => !r.isCompleted);
+    if (activeRoadmaps.length >= 3) {
+      return alert("You can only have 3 active Roadmaps at a time. Complete one to unlock a new slot!");
+    }
+
     setLoading(true);
     setSelected(null);
     try {
-      const { data: res } = await axios.get(`http://localhost:5000/api/roadmap/${r}`);
+      const { data: res } = await axios.post(`http://localhost:5000/api/roadmap/generate`, { topic });
       setData(res);
-    } catch {
-      // Fallback data if backend not running
-      setData({
-        nodes: [
-          { id: 'html', label: 'HTML & CSS', status: 'done', position: [-4, 0, 0] },
-          { id: 'js', label: 'JavaScript', status: 'done', position: [-2, 1.5, 1] },
-          { id: 'react', label: 'React', status: 'in-progress', position: [0, 2.5, 0] },
-          { id: 'node', label: 'Node.js', status: 'in-progress', position: [0, 0, 2] },
-          { id: 'db', label: 'Databases', status: 'pending', position: [2, 1.5, 1] },
-          { id: 'api', label: 'REST APIs', status: 'pending', position: [2.5, -0.5, 0] },
-          { id: 'docker', label: 'Docker', status: 'pending', position: [4, 0.5, 2] },
-          { id: 'system', label: 'System Design', status: 'pending', position: [4, 2.5, 0] },
-        ],
-        edges: [
-          ['html','js'],['js','react'],['js','node'],
-          ['react','api'],['node','db'],['db','api'],
-          ['api','docker'],['docker','system']
-        ],
-      });
+      setActiveTopic(topic);
+      setHasUnsavedChanges(true);
+      setViewMode('viewer');
+      setTopic('');
+    } catch (err) {
+      console.error(err);
+      alert("AI Generation failed. Try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchRoadmap(role); }, [role]);
+  const saveToProfile = async () => {
+    if (!data) return;
+    const token = localStorage.getItem('reskill_token');
+    if (!token) return alert('Please log in to save your roadmap!');
+    try {
+      setSaving(true);
+      await axios.post('http://localhost:5000/api/roadmap/save', { topic: activeTopic, roadmap: data }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setHasUnsavedChanges(false);
+      alert('Success! Custom Roadmap saved to your Library.');
+      fetchMyRoadmaps(); // Refresh list
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to save roadmap.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
-  const stats = data ? {
+  const stats = data && data.nodes ? {
     done: data.nodes.filter(n => n.status === 'done').length,
     inProgress: data.nodes.filter(n => n.status === 'in-progress').length,
     total: data.nodes.length,
   } : { done: 0, inProgress: 0, total: 0 };
 
   const progress = stats.total ? Math.round((stats.done / stats.total) * 100) : 0;
+  
+  const activeRoadmapsCount = roadmapsList.filter(r => !r.isCompleted).length;
 
+  if (viewMode === 'library') {
+    return (
+      <main className="section container roadmap-library pt-24">
+        <div className="flex justify-between items-center mb-10">
+          <div>
+            <h1 className="font-display text-4xl mb-2">My Skill Roadmaps</h1>
+            <p className="text-secondary">Track, view, and organize your learning paths.</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+          {roadmapsList.map((map, i) => {
+            // Calculate progress for library cards
+            const total = map.data?.nodes?.length || 1;
+            const done = map.data?.nodes?.filter(n => completedNodeIds.includes(n.id)).length || 0;
+            const p = Math.round((done / total) * 100);
+
+            return (
+              <div key={map.id || i} className="card glass border-subtle hover:border-primary transition-all cursor-pointer flex flex-col justify-between" onClick={() => openRoadmap(map)}>
+                <div>
+                  <h3 className="font-display text-xl font-bold mb-3">{map.topic}</h3>
+                  <div className="flex items-center gap-2 mb-4">
+                    <span className={`badge ${map.isCompleted ? 'badge-green' : 'badge-purple'}`}>
+                      {map.isCompleted ? 'Completed' : 'Active'}
+                    </span>
+                  </div>
+                </div>
+                
+                <div className="mt-4">
+                  <div className="flex justify-between text-xs text-secondary mb-1">
+                    <span>Progress</span>
+                    <span>{p}%</span>
+                  </div>
+                  <div className="progress-bar" style={{ height: '6px' }}>
+                    <div className="progress-bar__fill" style={{ width: `${p}%` }} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Generate Map Widget */}
+        <div className="card border-subtle bg-surface max-w-2xl mx-auto rounded-2xl relative overflow-hidden">
+          {activeRoadmapsCount >= 3 && (
+            <div className="absolute inset-0 bg-surface/80 backdrop-blur-sm z-10 flex flex-col items-center justify-center p-6 text-center">
+              <Lock size={32} className="text-warning mb-3" />
+              <h3 className="text-lg font-bold">Slot Limit Reached</h3>
+              <p className="text-secondary text-sm">You have 3 active roadmaps. Focus on completing them before generating new skills!</p>
+            </div>
+          )}
+          
+          <h2 className="text-xl font-bold mb-2">AI Generator</h2>
+          <p className="text-secondary text-sm mb-6">Create a highly detailed 3D learning pathway mapped directly from YouTube curations to master absolutely anything.</p>
+          
+          <form className="flex flex-col md:flex-row gap-3 relative z-20" onSubmit={generateRoadmap}>
+            <input
+              type="text"
+              required
+              placeholder="E.g. Full-Stack Web3, Cloud Security..."
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              className="input flex-1"
+              style={{ pointerEvents: 'auto', zIndex: 30 }}
+            />
+            <button type="submit" className="btn btn-primary" disabled={loading} style={{ pointerEvents: 'auto', zIndex: 30 }}>
+              <Sparkles size={16} />
+              {loading ? 'Analyzing Topic...' : 'Create Roadmap'}
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  // VIEWER HTML
   return (
     <main className="roadmap-page">
       {/* Header */}
       <div className="roadmap-header">
-        <div className="container roadmap-header__inner">
-          <div className="flex items-center gap-3">
-            <div className="page-icon">
+        <div className="container roadmap-header__inner" style={{ flexWrap: 'nowrap' }}>
+          <div className="flex items-center gap-4">
+            <button className="btn btn-secondary btn-sm" onClick={() => setViewMode('library')}>
+              <ArrowLeft size={16} /> Library
+            </button>
+            <div className="page-icon hide-on-mobile">
               <Map size={20} />
             </div>
             <div>
-              <h1 className="font-display roadmap-title">3D Skill Roadmap</h1>
-              <p className="roadmap-subtitle">Drag to explore · Click nodes to inspect · Hover for details</p>
+              <h1 className="font-display roadmap-title text-2xl truncate max-w-sm">{activeTopic || '3D Map'}</h1>
             </div>
           </div>
 
-          <div className="roadmap-controls">
-            <select
-              className="role-select"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              id="roadmap-role-select"
-            >
-              {ROLES.map(r => (
-                <option key={r.value} value={r.value}>{r.label}</option>
-              ))}
-            </select>
-            <button className="btn btn-secondary btn-sm" onClick={() => fetchRoadmap(role)}>
-              <RefreshCw size={14} />
-              Refresh
-            </button>
+          <div className="flex items-center gap-3">            
+            {hasUnsavedChanges && (
+              <button 
+                onClick={saveToProfile} 
+                className="btn btn-primary btn-sm"
+                disabled={saving}
+              >
+                <Save size={14} /> 
+                {saving ? 'Saving...' : 'Save to Profile'}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -213,6 +391,7 @@ export default function Roadmap() {
                   edges={data.edges}
                   onSelect={setSelected}
                   selected={selected}
+                  onStartModule={(n) => navigate(`/roadmap/learn/${n.id}`, { state: { node: n, allNodes: data.nodes } })}
                 />
               </Suspense>
             </Canvas>
@@ -242,12 +421,8 @@ export default function Roadmap() {
                 <span>{stats.done} Done</span>
               </div>
               <div className="progress-stat">
-                <span className="progress-stat__dot" style={{ background: STATUS_COLOR['in-progress'] }} />
-                <span>{stats.inProgress} In Progress</span>
-              </div>
-              <div className="progress-stat">
                 <span className="progress-stat__dot" style={{ background: STATUS_COLOR.pending }} />
-                <span>{stats.total - stats.done - stats.inProgress} Pending</span>
+                <span>{stats.total - stats.done} Pending</span>
               </div>
             </div>
           </div>
@@ -256,26 +431,26 @@ export default function Roadmap() {
           {selected ? (
             <div className="node-detail card">
               <div className="node-detail__header">
-                <div className="node-detail__dot" style={{ background: STATUS_COLOR[selected.status] }} />
+                <div className="node-detail__dot" style={{ background: STATUS_COLOR[selected.status] || '#5a5a8a' }} />
                 <h3 className="node-detail__name">{selected.label}</h3>
               </div>
               <span className={`badge ${
-                selected.status === 'done' ? 'badge-green' :
-                selected.status === 'in-progress' ? 'badge-amber' : 'badge-purple'
+                selected.status === 'done' ? 'badge-green' : 'badge-purple'
               }`}>
-                {selected.status === 'done' ? '✓ Completed' :
-                 selected.status === 'in-progress' ? '⏳ In Progress' : '○ Not Started'}
+                {selected.status === 'done' ? '✓ Completed' : '○ Not Started'}
               </span>
               <p className="node-detail__desc">
                 {selected.status === 'done'
-                  ? `Great work! You've mastered ${selected.label}. Use this skill as a foundation for advancing to the next node.`
-                  : selected.status === 'in-progress'
-                  ? `You're current working on ${selected.label}. Keep going — consistent practice is the key to mastery.`
-                  : `${selected.label} is next on your path. Completing prerequisite nodes will unlock clear learning resources for this skill.`
+                  ? `Great work! You've mastered ${selected.label}.`
+                  : `${selected.label} is available. Click Start Learning to begin the module!`
                 }
               </p>
-              <button className="btn btn-primary btn-sm" style={{ marginTop: 8 }}>
-                Find Resources →
+              <button 
+                className="btn btn-primary btn-sm" 
+                style={{ marginTop: 8 }}
+                onClick={() => navigate(`/roadmap/learn/${selected.id}`, { state: { node: selected, allNodes: data.nodes } })}
+              >
+                Start Learning →
               </button>
             </div>
           ) : (
@@ -286,18 +461,18 @@ export default function Roadmap() {
           )}
 
           {/* Node List */}
-          {data && (
+          {data && data.nodes && (
             <div className="node-list">
               <h4 className="node-list__title">All Skills</h4>
               {data.nodes.map((node) => {
-                const Icon = STATUS_ICON[node.status];
+                const Icon = STATUS_ICON[node.status] || Circle;
                 return (
                   <button
                     key={node.id}
                     className={`node-list-item ${selected?.id === node.id ? 'node-list-item--active' : ''}`}
                     onClick={() => setSelected(node)}
                   >
-                    <Icon size={15} style={{ color: STATUS_COLOR[node.status], flexShrink: 0 }} />
+                    <Icon size={15} style={{ color: STATUS_COLOR[node.status] || '#5a5a8a', flexShrink: 0 }} />
                     <span>{node.label}</span>
                   </button>
                 );

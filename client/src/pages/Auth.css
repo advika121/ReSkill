@@ -1,0 +1,112 @@
+.auth-container {
+  min-height: calc(100vh - 80px); /* Account for navbar */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  position: relative;
+  z-index: 10;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px;
+  border-radius: var(--radius-xl);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: fadeUp 0.5s ease-out both;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Subtle glow effect behind card */
+.auth-card::before {
+  content: '';
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(circle, rgba(37,99,235,0.05) 0%, transparent 60%);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.auth-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: rgba(37,99,235,0.1);
+  border: 1px solid rgba(37,99,235,0.2);
+  margin-bottom: 16px;
+  box-shadow: 0 0 30px rgba(37,99,235,0.15);
+}
+
+.auth-logo svg {
+  color: var(--primary-light);
+  filter: drop-shadow(0 0 10px rgba(96,165,250,0.5));
+}
+
+.auth-error {
+  margin-top: 1rem;
+  padding: 12px 16px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: var(--radius-sm);
+  color: #ef4444;
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+  transition: var(--transition);
+}
+
+.input.with-icon {
+  padding-left: 44px;
+}
+
+.input-group:focus-within .input-icon {
+  color: var(--primary-light);
+}
+
+.w-full {
+  width: 100%;
+}
+
+.mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.mt-4 { margin-top: 16px; }
+.mt-6 { margin-top: 24px; }
+.mt-8 { margin-top: 32px; }
+.mb-2 { margin-bottom: 8px; }
+.pt-6 { padding-top: 24px; }
+.ml-2 { margin-left: 8px; }
+
+.text-sm { font-size: 0.875rem; }
+.border-t { border-top-width: 1px; border-top-style: solid; }
+.font-semibold { font-weight: 600; }
+
+.hover-underline:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
